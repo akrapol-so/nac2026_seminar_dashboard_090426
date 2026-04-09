@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NAC2026 Dashboard — Registration Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1f2d45;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #f59e0b;
+    --accent4: #10b981;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --text-dim: #94a3b8;
+    --nac23: #f59e0b;
+    --nac24: #10b981;
+    --nac25: #7c3aed;
+    --nac26: #00d4ff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sarabun', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #0a0e1a 0%, #0f172a 50%, #0a1628 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 32px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -80px; right: -80px;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(0,212,255,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: -60px; left: 200px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(124,58,237,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .header-title {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .nac-badge {
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .header h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.3;
+  }
+  .header h1 span { color: var(--accent); }
+  .header p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+  .header-stats {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .hstat {
+    text-align: right;
+  }
+  .hstat .val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .hstat .lbl {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 3px;
+    letter-spacing: 0.5px;
+  }
+  .as-of {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .as-of-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .pill {
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .pill-onsite { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
+  .pill-hybrid { background: rgba(124,58,237,0.15); color: #a78bfa; border: 1px solid rgba(124,58,237,0.3); }
+  .pill-online { background: rgba(0,212,255,0.15); color: var(--accent); border: 1px solid rgba(0,212,255,0.3); }
+
+  /* Layout */
+  .dash { padding: 24px 32px; display: flex; flex-direction: column; gap: 24px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+  @media (max-width: 1100px) { .grid-2 { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .grid-3,.grid-4 { grid-template-columns: 1fr 1fr; } .dash { padding: 16px; } }
+  @media (max-width: 600px) { .grid-3,.grid-4 { grid-template-columns: 1fr; } }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .card-subtitle {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .card-body { padding: 20px; }
+  .chart-wrap { position: relative; }
+
+  /* KPI Mini Cards */
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .kpi:hover { border-color: var(--accent); }
+  .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 28px;
+    font-weight: 600;
+    margin-top: 6px;
+    line-height: 1;
+  }
+  .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+  .kpi-accent { color: var(--accent); }
+  .kpi-green { color: var(--accent4); }
+  .kpi-purple { color: var(--accent2); }
+  .kpi-amber { color: var(--accent3); }
+  .kpi-glow {
+    position: absolute;
+    top: -20px; right: -20px;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    opacity: 0.12;
+  }
+
+  /* Table */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left;
+    padding: 8px 12px;
+    background: var(--surface2);
+    color: var(--text-muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    font-weight: 400;
+  }
+  td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(31,45,69,0.5);
+    vertical-align: middle;
+    color: var(--text);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .td-num { font-family: 'IBM Plex Mono', monospace; text-align: right; white-space: nowrap; }
+  .td-name { max-width: 260px; }
+  .rank-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .rank-1 { background: rgba(245,158,11,0.2); color: #f59e0b; }
+  .rank-2 { background: rgba(148,163,184,0.2); color: #94a3b8; }
+  .rank-3 { background: rgba(180,83,9,0.2); color: #b45309; }
+  .rank-n { background: rgba(31,45,69,0.6); color: var(--text-muted); }
+
+  /* Bar spark */
+  .bar-spark {
+    background: var(--surface2);
+    border-radius: 2px;
+    height: 6px;
+    overflow: hidden;
+    margin-top: 2px;
+  }
+  .bar-spark-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.6s ease;
+  }
+
+  /* Util circle */
+  .util-pill {
+    display: inline-flex;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .util-high { background: rgba(16,185,129,0.15); color: #10b981; }
+  .util-med { background: rgba(245,158,11,0.15); color: #f59e0b; }
+  .util-low { background: rgba(100,116,139,0.15); color: #64748b; }
+  .util-over { background: rgba(239,68,68,0.15); color: #ef4444; }
+
+  /* Section headings */
+  .section-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Insights box */
+  .insight-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(220px,1fr)); gap: 12px; }
+  .insight {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    position: relative;
+  }
+  .insight-icon { font-size: 20px; margin-bottom: 8px; }
+  .insight-head { font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .insight-body { font-size: 11px; color: var(--text-dim); line-height: 1.6; }
+  .insight-tag {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 2px 7px;
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.2);
+    color: var(--accent);
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .insight-tag.purple { background: rgba(124,58,237,0.1); border-color: rgba(124,58,237,0.2); color: #a78bfa; }
+  .insight-tag.amber { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.2); color: #f59e0b; }
+  .insight-tag.green { background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.2); color: #10b981; }
+  .insight-tag.red { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.2); color: #f87171; }
+
+  /* Legend */
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* Tooltip-like note */
+  .note { font-size: 11px; color: var(--text-muted); padding: 8px 0 0; }
+
+  /* Util bar horizontal */
+  .util-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .util-bar-label { width: 190px; font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+  .util-bar-track { flex: 1; background: var(--surface2); border-radius: 3px; height: 8px; overflow: hidden; }
+  .util-bar-fill { height: 100%; border-radius: 3px; }
+  .util-bar-pct { width: 45px; text-align: right; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-top">
+    <div class="header-title">
+      <div class="nac-badge">NAC2026</div>
+      <div>
+        <h1>การประชุมวิชาการประจำปี สวทช. ครั้งที่ <span>21</span></h1>
+        <p>21st NSTDA Annual Conference · Registration Analytics Dashboard</p>
+      </div>
+    </div>
+    <div class="header-stats">
+      <div class="hstat"><div class="val">1,323</div><div class="lbl">ผู้ลงทะเบียน (คน)</div></div>
+      <div class="hstat"><div class="val" style="color:var(--accent4)">2,267</div><div class="lbl">ที่นั่งสัมมนาที่จอง</div></div>
+      <div class="hstat"><div class="val" style="color:var(--accent3)">40</div><div class="lbl">หัวข้อสัมมนา</div></div>
+    </div>
+  </div>
+  <div class="as-of">
+    <span class="as-of-badge">ข้อมูล ณ วันที่ 9 เม.ย. 2569</span>
+    <span class="pill pill-onsite">Onsite 32 หัวข้อ</span>
+    <span class="pill pill-hybrid">Hybrid 7 หัวข้อ</span>
+    <span class="pill pill-online">Online Only 1 หัวข้อ</span>
+    <span class="as-of-badge" style="border-color:rgba(0,212,255,0.2)">วันงาน: 24–28 เม.ย. 2569</span>
+  </div>
+</div>
+
+<div class="dash">
+
+  <!-- KPI Row -->
+  <div class="grid-4">
+    <div class="kpi">
+      <div class="kpi-glow" style="background:var(--accent)"></div>
+      <div class="kpi-label">ผู้ลงทะเบียนสะสม</div>
+      <div class="kpi-value kpi-accent">1,323</div>
+      <div class="kpi-sub">เปิดลงทะเบียน 35 วัน</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-glow" style="background:var(--accent4)"></div>
+      <div class="kpi-label">ที่นั่งสัมมนาที่จอง</div>
+      <div class="kpi-value kpi-green">2,267</div>
+      <div class="kpi-sub">เฉลี่ย 1.71 sessions/คน</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-glow" style="background:var(--accent3)"></div>
+      <div class="kpi-label">Avg/วัน (ช่วง peak)</div>
+      <div class="kpi-value kpi-amber">130</div>
+      <div class="kpi-sub">7–8 เม.ย.: 126–161 คน/วัน</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-glow" style="background:var(--accent2)"></div>
+      <div class="kpi-label">สัมมนา Full/Near-Full</div>
+      <div class="kpi-value kpi-purple">3</div>
+      <div class="kpi-sub">Util ≥ 80% (onsite)</div>
+    </div>
+  </div>
+
+  <!-- Chart 1: Daily + Cumulative -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">1 · จำนวนผู้ลงทะเบียนรายวัน vs สะสม (NAC2026)</div>
+        <div class="card-subtitle">Event Registration Daily & Cumulative · 9 มี.ค. – 9 เม.ย. 2569</div>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>รายวัน</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>สะสม</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-wrap" style="height:260px"><canvas id="dailyCumChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Chart 2: 4-year comparison cumulative -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">2 · จำนวนผู้ลงทะเบียนสะสม (นับถอยหลัง) เปรียบเทียบ 4 ปี</div>
+        <div class="card-subtitle">Countdown Cumulative Registration Comparison · NAC2023–2026</div>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--nac23)"></div>NAC2023</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--nac24)"></div>NAC2024</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--nac25)"></div>NAC2025</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--nac26)"></div>NAC2026</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-wrap" style="height:280px"><canvas id="fourYearChart"></canvas></div>
+      <div class="note">* NAC2023 เปิด 45 วัน (4,526 คน) · NAC2024 เปิด 31 วัน (4,266 คน) · NAC2025 เปิด 35 วัน (6,348 คน) · NAC2026 เปิด 35 วัน (ข้อมูลถึง 9 เม.ย. = 1,323 คน ยังไม่รวมวันงาน)</div>
+    </div>
+  </div>
+
+  <!-- Chart 3 & 4 side by side -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">3 · Top 7 หัวข้อลงทะเบียนสูงสุด</div>
+          <div class="card-subtitle">จำนวนที่นั่งสัมมนาที่จองรวม (onsite + online)</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap" style="height:280px"><canvas id="top7Chart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">4 · Top 7 Seat Utilization (%) สูงสุด</div>
+          <div class="card-subtitle">จำนวนลงทะเบียน / ที่นั่งรองรับ Onsite เท่านั้น</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap" style="height:280px"><canvas id="top7UtilChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table 5: All sessions detail -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">5 · รายละเอียดทุกหัวข้อสัมมนา — เรียงตามจำนวนลงทะเบียน</div>
+        <div class="card-subtitle">ชื่อหัวข้อ · รูปแบบ · Onsite · Online · รวม · ที่นั่ง · Util%</div>
+      </div>
+    </div>
+    <div class="card-body" style="padding:0">
+      <div class="tbl-wrap">
+        <table id="allSessionTable"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table 6 & Util bar chart -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">6 · Seat Utilization — รายละเอียด</div>
+          <div class="card-subtitle">ชื่อหัวข้อ · ลงทะเบียน · ที่นั่ง · สัดส่วน</div>
+        </div>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div class="tbl-wrap">
+          <table id="utilTable"></table>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">7 · Onsite Seat Utilization (%) — ทุกหัวข้อ</div>
+          <div class="card-subtitle">เรียงจากมากไปน้อย · Onsite sessions only</div>
+        </div>
+      </div>
+      <div class="card-body" id="utilBarsDiv" style="max-height:500px;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <!-- Insights -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">💡 สรุปข้อมูลมุมมองที่น่าสนใจ</div>
+    </div>
+    <div class="card-body">
+      <div class="insight-grid" id="insightGrid"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ===================== DATA =====================
+
+const dailyData = [
+  {date:'9 มี.ค.',count:24},{date:'10 มี.ค.',count:29},{date:'11 มี.ค.',count:19},
+  {date:'12 มี.ค.',count:11},{date:'13 มี.ค.',count:10},{date:'14 มี.ค.',count:6},
+  {date:'15 มี.ค.',count:1},{date:'16 มี.ค.',count:23},{date:'17 มี.ค.',count:39},
+  {date:'18 มี.ค.',count:41},{date:'19 มี.ค.',count:36},{date:'20 มี.ค.',count:23},
+  {date:'21 มี.ค.',count:5},{date:'22 มี.ค.',count:5},{date:'23 มี.ค.',count:24},
+  {date:'24 มี.ค.',count:20},{date:'25 มี.ค.',count:60},{date:'26 มี.ค.',count:47},
+  {date:'27 มี.ค.',count:68},{date:'28 มี.ค.',count:15},{date:'29 มี.ค.',count:9},
+  {date:'30 มี.ค.',count:72},{date:'31 มี.ค.',count:64},{date:'1 เม.ย.',count:82},
+  {date:'2 เม.ย.',count:90},{date:'3 เม.ย.',count:94},{date:'4 เม.ย.',count:19},
+  {date:'5 เม.ย.',count:25},{date:'6 เม.ย.',count:58},{date:'7 เม.ย.',count:126},
+  {date:'8 เม.ย.',count:161},{date:'9 เม.ย.',count:17}
+];
+
+// 4-year countdown data: [countdown_label, nac23, nac24, nac25, nac26]
+// We build cumulative from daily
+const fourYearRaw = [
+  [46,null,null,null,24],[45,null,null,null,29],[44,null,null,null,19],[43,null,null,null,11],
+  [42,null,null,null,10],[41,7,null,null,6],[40,12,null,null,1],[39,14,null,null,23],
+  [38,2,null,null,39],[37,3,null,null,41],[36,5,null,null,36],[35,17,null,null,23],
+  [34,16,null,null,5],[33,10,null,null,5],[32,30,null,null,24],[31,7,null,null,20],
+  [30,6,null,null,60],[29,19,null,54,47],[28,18,null,100,68],[27,47,35,98,15],
+  [26,37,5,147,9],[25,134,2,32,72],[24,50,24,20,64],[23,7,84,114,82],
+  [22,11,71,245,90],[21,156,116,220,94],[20,168,101,157,19],[19,115,45,165,25],
+  [18,154,38,43,58],[17,51,283,42,126],[16,37,244,136,161],[15,162,127,277,null],
+  [14,254,114,194,null],[13,243,91,162,null],[12,236,44,207,null],[11,186,26,70,null],
+  [10,66,118,57,null],[9,37,133,208,null],[8,158,183,251,null],[7,155,173,260,null],
+  [6,191,252,314,null],[5,179,63,296,null],[4,182,60,69,null],[3,44,226,124,null],
+  [2,44,237,405,null],[1,226,301,414,null],
+  [0,293,612,669,null]
+];
+
+// Build cumulative for each year
+function buildCumulative(raw, idx) {
+  let cum = 0;
+  return raw.map(r => {
+    const v = r[idx];
+    if (v !== null && !isNaN(v)) cum += v;
+    return r[idx] !== null ? cum : null;
+  });
+}
+const cum23 = buildCumulative(fourYearRaw, 1);
+const cum24 = buildCumulative(fourYearRaw, 2);
+const cum25 = buildCumulative(fourYearRaw, 3);
+const cum26 = buildCumulative(fourYearRaw, 4);
+const countdownLabels = fourYearRaw.map(r => r[0] === 0 ? 'วันงาน D1' : `${r[0]} วัน`);
+
+// Sessions data
+const sessions = [
+  {name:'ขับเคลื่อนประเทศไทยสู่เศรษฐกิจคาร์บอนต่ำ: นโยบาย การเงิน และนวัตกรรม', type:'Onsite', onsite:110, online:0, capacity:376},
+  {name:'เทคโนโลยีและนวัตกรรมการเพาะเลี้ยงสัตว์น้ำสู่อุตสาหกรรมคาร์บอนต่ำ', type:'Onsite', onsite:107, online:0, capacity:400},
+  {name:'เครื่องมือดิจิทัลสู่ Net Zero: จากนโยบายสู่การจัดการคาร์บอน', type:'Onsite', onsite:101, online:0, capacity:300},
+  {name:'การประชุมระดมสมอง Biochar Consortium ครั้งที่ 4', type:'Hybrid', onsite:84, online:72, capacity:90},
+  {name:'ข้าวคาร์บอนต่ำและพันธุ์ข้าวรักษ์โลกสู่อนาคตยั่งยืน', type:'Onsite', onsite:80, online:0, capacity:90},
+  {name:'Circular Economy as a Business Opportunity drives Economic Growth', type:'Onsite', onsite:74, online:0, capacity:376},
+  {name:'เปลี่ยนวิถีชีวิตพลิกเกมเศรษฐกิจด้วย Net Zero', type:'Onsite', onsite:74, online:0, capacity:376},
+  {name:'เทคโนโลยีและนวัตกรรมโพรไบโอติกสู่การประยุกต์ใช้ในอุตสาหกรรม', type:'Onsite', onsite:72, online:0, capacity:80},
+  {name:'CCUS และการกำจัดคาร์บอนในการปฏิบัติจริง เพื่อพาไทยสู่ Net-Zero', type:'Onsite', onsite:69, online:0, capacity:90},
+  {name:'ความก้าวหน้าของเทคโนโลยี CCUS และบทบาทของเครือข่ายพันธมิตร', type:'Onsite', onsite:68, online:0, capacity:90},
+  {name:'จากห้องปฏิบัติการสู่การใช้งานจริง: เทคโนโลยีเอนไซม์และจุลินทรีย์', type:'Onsite', onsite:67, online:0, capacity:90},
+  {name:'The Great Shift: ปรับทิศทางจากชิ้นส่วนยานยนต์สู่เครื่องมือแพทย์', type:'Onsite', onsite:64, online:0, capacity:90},
+  {name:'ปฏิวัติสุขภาพจากภายใน: ออกแบบสุขภาพลำไส้ด้วยเทคโนโลยีใหม่เฉพาะบุคคล', type:'Onsite', onsite:62, online:0, capacity:150},
+  {name:'Sustainable biomass nexus: ร่วมสร้างคุณค่าจากชีวมวลอย่างยั่งยืน', type:'Onsite', onsite:58, online:0, capacity:90},
+  {name:'Climate Justice & Greenwashing: From Lab to Law', type:'Onsite', onsite:57, online:0, capacity:376},
+  {name:'การพัฒนาอุตสาหกรรมไทยด้วยนวัตกรรมสีเขียว (National Postdoctoral)', type:'Onsite', onsite:50, online:0, capacity:50},
+  {name:'วัสดุนาโนที่เป็นมิตรต่อสิ่งแวดล้อม: จากของเสียสู่คุณค่าในเวชสำอาง', type:'Onsite', onsite:50, online:0, capacity:50},
+  {name:'Sustainable Aviation Fuel (SAF) Transition', type:'Onsite', onsite:48, online:0, capacity:90},
+  {name:'เจาะลึกนวัตกรรมสู้ภัย ASF: จากไวรัสกลายพันธุ์สู่วัคซีนต้นแบบ', type:'Onsite', onsite:48, online:0, capacity:90},
+  {name:'บริการส่งเสริมนวัตกรรม เพื่อขับเคลื่อนการเปลี่ยนผ่านด้วย ESG', type:'Onsite', onsite:45, online:0, capacity:100},
+  {name:'FlavorSERP: แพลตฟอร์มนวัตกรรมการวิจัยและพัฒนากลิ่นรส', type:'Onsite', onsite:43, online:0, capacity:50},
+  {name:'CE Design in Action: พลิกโฉมอุตสาหกรรมไทยสู่เศรษฐกิจหมุนเวียน', type:'Hybrid', onsite:41, online:42, capacity:90},
+  {name:'จากนโยบายสู่การปฏิบัติ: โรงไฟฟ้าไทยกับการเปลี่ยนผ่านสู่ Net Carbon', type:'Onsite', onsite:41, online:0, capacity:100},
+  {name:'Green Steel: Sustainable Engineering Material for the Next Move', type:'Onsite', onsite:40, online:0, capacity:90},
+  {name:'โรงเรือนอัจฉริยะและโรงงานผลิตพืช ในโลกที่ถูกจำกัดด้วยสภาพภูมิอากาศ', type:'Onsite', onsite:40, online:0, capacity:150},
+  {name:'ฐานข้อมูลวัฏจักรชีวิตแห่งชาติ: โครงสร้างพื้นฐานสู่อุตสาหกรรมยั่งยืน', type:'Onsite', onsite:39, online:0, capacity:90},
+  {name:'การปรับตัวของเกษตรกรในการปลูกข้าวในสภาวะ Climate change', type:'Hybrid', onsite:37, online:38, capacity:90},
+  {name:'เทคโนโลยีวัสดุขั้นสูงเพื่ออุตสาหกรรมสีเขียวและเมืองยั่งยืน', type:'Onsite', onsite:38, online:0, capacity:90},
+  {name:'The Role of Wood and Bamboo as Sustainable Construction Material', type:'Hybrid', onsite:13, online:37, capacity:90},
+  {name:'ถอดรหัสวิกฤตไมโครพลาสติกไทย: ตรวจวัดให้ชัด จัดการให้จริง', type:'Hybrid', onsite:33, online:37, capacity:50},
+  {name:'ชี้เป้าฝุ่นแม่นยำ – ติดตามแก้ไข PM2.5 ตรงจุด', type:'Onsite', onsite:37, online:0, capacity:90},
+  {name:'การยกระดับระบบประปาหมู่บ้านตามเป้าหมาย SDG 6', type:'Onsite', onsite:33, online:0, capacity:100},
+  {name:'Beyond the Box: The Future of Packaging Labels', type:'Onsite', onsite:30, online:0, capacity:50},
+  {name:'[Online] Emerging Micropollutants: Technologies for Sustainable Mgmt', type:'Online', onsite:0, online:27, capacity:900},
+  {name:'เซมิคอนดักเตอร์: พลังขับเคลื่อนการเปลี่ยนผ่านสู่เศรษฐกิจสีเขียว', type:'Onsite', onsite:25, online:0, capacity:150},
+  {name:'ไผ่: เมล็ดพันธุ์แห่งการพัฒนา Nature Positive และเศรษฐกิจชุมชน', type:'Onsite', onsite:25, online:0, capacity:100},
+  {name:'วิศวกรรมเพื่ออนาคต: การผลิตยุคใหม่และความท้าทายด้านความยั่งยืน', type:'Onsite', onsite:25, online:0, capacity:50},
+  {name:'Safety Standard and interlaboratory on Nanotechnology', type:'Hybrid', onsite:21, online:22, capacity:50},
+  {name:'บทบาทธนาคารอาหารในการขับเคลื่อนสังคมไทยอย่างยั่งยืน', type:'Hybrid', onsite:22, online:8, capacity:90},
+  {name:'ลดคาร์บอนด้วยสติ: นวัตกรรม DSM กับการขับเคลื่อนกองยานพาหนะ', type:'Onsite', onsite:13, online:0, capacity:50},
+];
+
+// Sort by total
+sessions.forEach(s => { s.total = s.onsite + s.online; });
+sessions.sort((a,b) => b.total - a.total);
+sessions.forEach((s,i) => { s.rank = i+1; });
+
+// Util % (onsite only for onsite sessions)
+sessions.forEach(s => {
+  if (s.type === 'Online') { s.util = null; }
+  else { s.util = s.capacity > 0 ? Math.round(s.onsite / s.capacity * 100) : 0; }
+});
+
+// ===================== CHART 1 =====================
+function buildChart1() {
+  let cum = 0;
+  const cumArr = dailyData.map(d => { cum += d.count; return cum; });
+  const ctx = document.getElementById('dailyCumChart').getContext('2d');
+  new Chart(ctx, {
+    data: {
+      labels: dailyData.map(d => d.date),
+      datasets: [
+        {
+          type: 'bar', label: 'รายวัน', data: dailyData.map(d => d.count),
+          backgroundColor: 'rgba(0,212,255,0.3)', borderColor: 'rgba(0,212,255,0.8)',
+          borderWidth: 1, yAxisID: 'y', order: 2
+        },
+        {
+          type: 'line', label: 'สะสม', data: cumArr,
+          borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)',
+          borderWidth: 2.5, pointRadius: 0, tension: 0.4, fill: true, yAxisID: 'y2', order: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index' },
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        label: ctx => `${ctx.dataset.label}: ${ctx.raw.toLocaleString()} คน`
+      }}},
+      scales: {
+        x: { grid: { color: 'rgba(31,45,69,0.5)' }, ticks: { color: '#64748b', font: { size: 10 }, maxRotation: 45 }},
+        y: { position: 'left', grid: { color: 'rgba(31,45,69,0.5)' }, ticks: { color: '#64748b', font: { size: 10 } }, title: { display: true, text: 'รายวัน (คน)', color: '#64748b', font: { size: 10 } } },
+        y2: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: '#f59e0b', font: { size: 10 } }, title: { display: true, text: 'สะสม (คน)', color: '#f59e0b', font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+// ===================== CHART 2 =====================
+function buildChart2() {
+  const ctx = document.getElementById('fourYearChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: countdownLabels,
+      datasets: [
+        { label: 'NAC2023', data: cum23, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.05)', borderWidth: 2, pointRadius: 0, tension: 0.3, spanGaps: false },
+        { label: 'NAC2024', data: cum24, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.05)', borderWidth: 2, pointRadius: 0, tension: 0.3, spanGaps: false },
+        { label: 'NAC2025', data: cum25, borderColor: '#7c3aed', backgroundColor: 'rgba(124,58,237,0.08)', borderWidth: 2.5, pointRadius: 0, tension: 0.3, spanGaps: false },
+        { label: 'NAC2026', data: cum26, borderColor: '#00d4ff', backgroundColor: 'rgba(0,212,255,0.08)', borderWidth: 3, pointRadius: 3, pointBackgroundColor: '#00d4ff', tension: 0.3, spanGaps: false }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ctx.raw !== null ? `${ctx.dataset.label}: ${ctx.raw.toLocaleString()} คน` : null }}
+      },
+      scales: {
+        x: { grid: { color: 'rgba(31,45,69,0.4)' }, ticks: { color: '#64748b', font: { size: 9 }, maxTicksLimit: 16 }},
+        y: { grid: { color: 'rgba(31,45,69,0.4)' }, ticks: { color: '#64748b', font: { size: 10 } }, title: { display: true, text: 'สะสม (คน)', color: '#64748b', font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+// ===================== CHART 3 =====================
+function buildChart3() {
+  const top7 = sessions.slice(0, 7);
+  const shortNames = top7.map(s => s.name.length > 30 ? s.name.substring(0,29) + '…' : s.name);
+  const ctx = document.getElementById('top7Chart').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: shortNames,
+      datasets: [
+        { label: 'Onsite', data: top7.map(s => s.onsite), backgroundColor: 'rgba(16,185,129,0.7)', borderRadius: 4 },
+        { label: 'Online', data: top7.map(s => s.online), backgroundColor: 'rgba(0,212,255,0.7)', borderRadius: 4 }
+      ]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 10 }},
+        tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw} คน` }} },
+      scales: {
+        x: { stacked: true, grid: { color: 'rgba(31,45,69,0.5)' }, ticks: { color: '#64748b', font: { size: 10 } }},
+        y: { stacked: true, grid: { color: 'rgba(31,45,69,0.3)' }, ticks: { color: '#e2e8f0', font: { size: 10 } }}
+      }
+    }
+  });
+}
+
+// ===================== CHART 4 =====================
+function buildChart4() {
+  const onsiteSessions = sessions.filter(s => s.util !== null).sort((a,b) => b.util - a.util).slice(0,7);
+  const shortNames = onsiteSessions.map(s => s.name.length > 30 ? s.name.substring(0,29) + '…' : s.name);
+  const colors = onsiteSessions.map(s => s.util >= 100 ? 'rgba(239,68,68,0.8)' : s.util >= 80 ? 'rgba(245,158,11,0.8)' : 'rgba(124,58,237,0.8)');
+  const ctx = document.getElementById('top7UtilChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: shortNames,
+      datasets: [{
+        label: 'Util %', data: onsiteSessions.map(s => s.util),
+        backgroundColor: colors, borderRadius: 4
+      }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw}% utilization` }} },
+      scales: {
+        x: { max: 120, grid: { color: 'rgba(31,45,69,0.5)' }, ticks: { color: '#64748b', font: { size: 10 }, callback: v => v + '%' }},
+        y: { grid: { display: false }, ticks: { color: '#e2e8f0', font: { size: 10 } }}
+      }
+    }
+  });
+}
+
+// ===================== TABLE 5 =====================
+function buildTable5() {
+  const table = document.getElementById('allSessionTable');
+  table.innerHTML = `<thead><tr>
+    <th>#</th><th>ชื่อหัวข้อสัมมนา</th><th>รูปแบบ</th>
+    <th class="td-num">Onsite</th><th class="td-num">Online</th><th class="td-num">รวม</th>
+    <th class="td-num">ที่นั่ง</th><th class="td-num">Util%</th>
+  </tr></thead><tbody></tbody>`;
+  const tb = table.querySelector('tbody');
+  sessions.forEach((s, i) => {
+    const rankClass = i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : 'rank-n';
+    const util = s.util !== null ? s.util + '%' : '—';
+    const utilClass = s.util === null ? '' : s.util >= 100 ? 'util-over' : s.util >= 80 ? 'util-high' : s.util >= 50 ? 'util-med' : 'util-low';
+    const typeColor = s.type === 'Onsite' ? '#10b981' : s.type === 'Hybrid' ? '#a78bfa' : '#00d4ff';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="rank-dot ${rankClass}">${i+1}</span></td>
+      <td class="td-name" style="font-size:11px;line-height:1.4">${s.name}</td>
+      <td><span style="color:${typeColor};font-size:11px;font-weight:600">${s.type}</span></td>
+      <td class="td-num">${s.onsite > 0 ? s.onsite : '—'}</td>
+      <td class="td-num">${s.online > 0 ? s.online : '—'}</td>
+      <td class="td-num" style="font-weight:600;color:var(--accent)">${s.total}</td>
+      <td class="td-num" style="color:var(--text-muted)">${s.type === 'Online' ? s.capacity.toLocaleString() : s.capacity}</td>
+      <td class="td-num"><span class="util-pill ${utilClass}">${util}</span></td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+
+// ===================== TABLE 6 =====================
+function buildTable6() {
+  const table = document.getElementById('utilTable');
+  const relevant = sessions.filter(s => s.util !== null).sort((a,b) => b.util - a.util);
+  table.innerHTML = `<thead><tr>
+    <th>ชื่อหัวข้อ</th><th class="td-num">ลงทะเบียน</th>
+    <th class="td-num">ที่นั่ง</th><th class="td-num">สัดส่วน</th>
+  </tr></thead><tbody></tbody>`;
+  const tb = table.querySelector('tbody');
+  relevant.forEach(s => {
+    const utilClass = s.util >= 100 ? 'util-over' : s.util >= 80 ? 'util-high' : s.util >= 50 ? 'util-med' : 'util-low';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-size:11px;line-height:1.4;max-width:200px">${s.name}</td>
+      <td class="td-num">${s.onsite}</td>
+      <td class="td-num">${s.capacity}</td>
+      <td class="td-num"><span class="util-pill ${utilClass}">${s.util}%</span></td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+
+// ===================== UTIL BARS =====================
+function buildUtilBars() {
+  const container = document.getElementById('utilBarsDiv');
+  const relevant = sessions.filter(s => s.util !== null).sort((a,b) => b.util - a.util);
+  const maxUtil = Math.max(...relevant.map(s => s.util));
+  relevant.forEach(s => {
+    const pct = Math.min(s.util, 120);
+    const fillColor = s.util >= 100 ? '#ef4444' : s.util >= 80 ? '#f59e0b' : s.util >= 50 ? '#7c3aed' : '#1e3a5f';
+    const textColor = s.util >= 100 ? '#ef4444' : s.util >= 80 ? '#f59e0b' : s.util >= 50 ? '#a78bfa' : '#64748b';
+    const row = document.createElement('div');
+    row.className = 'util-bar-row';
+    row.innerHTML = `
+      <div class="util-bar-label" title="${s.name}">${s.name.length > 28 ? s.name.substring(0,27)+'…' : s.name}</div>
+      <div class="util-bar-track">
+        <div class="util-bar-fill" style="width:${(pct/120)*100}%;background:${fillColor}"></div>
+      </div>
+      <div class="util-bar-pct" style="color:${textColor}">${s.util}%</div>
+    `;
+    container.appendChild(row);
+  });
+  // Legend
+  const leg = document.createElement('div');
+  leg.style.cssText = 'margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;font-size:10px;color:var(--text-muted)';
+  leg.innerHTML = `
+    <span style="display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#ef4444"></span>≥100% (เต็ม)</span>
+    <span style="display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#f59e0b"></span>80–99%</span>
+    <span style="display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#7c3aed"></span>50–79%</span>
+    <span style="display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#1e3a5f"></span>&lt;50%</span>
+  `;
+  container.appendChild(leg);
+}
+
+// ===================== INSIGHTS =====================
+function buildInsights() {
+  const insights = [
+    {
+      icon: '🏆', head: 'หัวข้อยอดนิยมอันดับ 1',
+      body: '"ขับเคลื่อนประเทศไทยสู่เศรษฐกิจคาร์บอนต่ำ" มีผู้จองที่นั่ง 110 คน (Onsite) จากที่นั่ง 376 ที่ สะท้อนความสนใจด้านนโยบาย Carbon Economy สูงสุด',
+      tag: 'Top Registration', tagColor: ''
+    },
+    {
+      icon: '🔥', head: 'Biochar Hybrid — Online โดดเด่น',
+      body: '"Biochar Consortium" (Hybrid) มีผู้จอง Online 72 คน เทียบ Onsite 84 คน คิดเป็น 46% ของยอดรวม แสดงว่า Online demand สูงมากในหัวข้อนี้',
+      tag: 'Hybrid Standout', tagColor: 'purple'
+    },
+    {
+      icon: '🪑', head: 'Seat Full — 3 หัวข้อเต็มหรือเกินกำหนด',
+      body: '"นวัตกรรมสีเขียว National Postdoctoral" และ "วัสดุนาโน" ต่างมี Util 100% (50/50 ที่นั่ง) "FlavorSERP" Util 86% ทั้ง 3 หัวข้อควรพิจารณาขยายที่นั่ง',
+      tag: 'Seats Full', tagColor: 'red'
+    },
+    {
+      icon: '📉', head: 'Wood & Bamboo — Online มากกว่า Onsite',
+      body: '"The Role of Wood and Bamboo" มีผู้จอง Onsite เพียง 13 คน (Util 14%) แต่ Online 37 คน สูงกว่ามาก — หัวข้อนี้เหมาะกับรูปแบบ Online มากกว่า Onsite',
+      tag: 'Promote Onsite', tagColor: 'amber'
+    },
+    {
+      icon: '📈', head: 'Trend เร่งขึ้นช่วง 7–8 เม.ย.',
+      body: 'การลงทะเบียนรายวันพุ่งสูงสุดที่ 161 คน (8 เม.ย.) และ 126 คน (7 เม.ย.) บ่งชี้ว่าผู้สมัครมักตัดสินใจในช่วงโค้งสุดท้าย — ควรส่ง reminder/push notification',
+      tag: 'Last-Minute Surge', tagColor: ''
+    },
+    {
+      icon: '⚖️', head: 'NAC2026 vs ปีก่อน (ณ -16 วัน)',
+      body: 'ณ -16 วันก่อนงาน NAC2023 มี ~2,300 คน, NAC2024 ~1,200 คน, NAC2025 ~3,500 คน, NAC2026 ~1,306 คน — ยังต่ำกว่าทุกปี แต่ยังมีวันงาน 5 วัน ที่จะเพิ่มยอดได้มาก',
+      tag: '4-Year Compare', tagColor: 'green'
+    },
+    {
+      icon: '🌿', head: 'Theme ความยั่งยืน — ครองอันดับ',
+      body: 'หัวข้อที่มียอดลงทะเบียนสูงสุด 10 อันดับแรก ล้วนเกี่ยวข้องกับ Net Zero, Carbon, Circular Economy และ Sustainability สะท้อนความสนใจสูงต่อ Green Economy',
+      tag: 'Green Trend', tagColor: 'green'
+    },
+    {
+      icon: '🎯', head: 'Sessions ที่ควรโปรโมตเพิ่ม',
+      body: '"DSM กองยานพาหนะ" (Util 26%), "เซมิคอนดักเตอร์" (17%), "ธนาคารอาหาร" (24%) และ "ไผ่" (25%) ล้วนมี Util ต่ำ — ควรเพิ่มการสื่อสารเพื่อดึงดูดผู้เข้าร่วม',
+      tag: 'Needs Promotion', tagColor: 'amber'
+    },
+  ];
+
+  const grid = document.getElementById('insightGrid');
+  insights.forEach(ins => {
+    const div = document.createElement('div');
+    div.className = 'insight';
+    div.innerHTML = `
+      <div class="insight-icon">${ins.icon}</div>
+      <div class="insight-head">${ins.head}</div>
+      <div class="insight-body">${ins.body}</div>
+      <span class="insight-tag ${ins.tagColor}">${ins.tag}</span>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+// ===================== INIT =====================
+document.addEventListener('DOMContentLoaded', () => {
+  Chart.defaults.color = '#64748b';
+  Chart.defaults.borderColor = 'rgba(31,45,69,0.5)';
+  buildChart1();
+  buildChart2();
+  buildChart3();
+  buildChart4();
+  buildTable5();
+  buildTable6();
+  buildUtilBars();
+  buildInsights();
+});
+</script>
+</body>
+</html>
